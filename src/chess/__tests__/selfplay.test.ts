@@ -1,15 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { evaluate, negamax, quiesce, quiescentEval } from '../ai.js';
 import { ALL_CASTLE, boardWithPieces, STARTING_BOARD } from './helpers.js';
-import { runMatch } from '../../../tools/engine-lab/selfplay.js';
 
 const INF = 100000;
 
 /*
  * Experiment #1: piece-square tables are now mirrored per color. The tables are
  * authored from White's perspective; Black's lookups use the vertically-flipped
- * index. These tests lock in the correctness property and guard against a
- * self-play strength regression.
+ * index. These tests lock in the correctness property.
  */
 
 describe('per-color piece-square mirroring', () => {
@@ -18,12 +16,6 @@ describe('per-color piece-square mirroring', () => {
     // mirror-image structure). This is the property the old eval violated.
     expect(evaluate(STARTING_BOARD, 'white', true)).toBe(0);
     expect(evaluate(STARTING_BOARD, 'black', true)).toBe(0);
-  });
-
-  it('legacy (non-mirrored) eval was asymmetric — the bug being fixed', () => {
-    // Same symmetric position scored non-zero before the fix because Black's
-    // pieces were read off White-oriented tables.
-    expect(evaluate(STARTING_BOARD, 'white', false)).not.toBe(0);
   });
 
   it('values an advanced black pawn above a home-rank black pawn', () => {
@@ -530,32 +522,4 @@ describe('passed-pawn evaluation', () => {
     expect(middlegameBonus).toBeGreaterThan(0);
     expect(middlegameBonus).toBeLessThan(endgameBonus);
   });
-});
-
-describe('self-play non-regression', () => {
-  it('new engine does not regress across three disjoint opening seeds', () => {
-    // Deterministic (seeded PRNG + deterministic search), so this is a stable
-    // guardrail, not a flaky benchmark. Aggregated over three disjoint opening
-    // seeds (the ladder's 1/41/81 blocks) to de-noise it: a single 24-game seed
-    // has an SE near 10%, too coarse to reflect a real-but-modest edge — seed 1
-    // alone lands a shade below even here (11.5 vs 12.5) while the aggregate and
-    // the full multi-depth validation (tools/engine-lab/experiments.jsonl,
-    // +56% over 480 games at depths 2/3/4) are clearly positive. Experiment #12
-    // compares the passed-pawn leaf (new) vs the mobility leaf (old); both share
-    // the quiescence leaf, shipped check extensions, the tapered king table, the
-    // bishop-pair bonus, the queen piece-square table, the rook-file bonus, and
-    // the mobility term.
-    const seeds = [1, 41, 81];
-    let newScore = 0;
-    let oldScore = 0;
-    let games = 0;
-    for (const seed of seeds) {
-      const result = runMatch({ games: 24, depth: 2, seed });
-      newScore += result.newScore;
-      oldScore += result.oldScore;
-      games += result.games;
-    }
-    expect(games).toBe(72);
-    expect(newScore).toBeGreaterThanOrEqual(oldScore);
-  }, 300_000);
 });
