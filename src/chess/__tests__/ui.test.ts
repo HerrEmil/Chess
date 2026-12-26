@@ -163,3 +163,19 @@ describe('undo against the AI', () => {
     expect(appState.game.board).toEqual(STARTING_BOARD);
   });
 });
+
+describe('undo with a piece selected', () => {
+  it('drops the selection, so its highlighted squares cannot be played in the restored position', () => {
+    startGame('Player', 'Player');
+    click(52);
+    click(36); // 1. e2-e4
+    click(12); // Black picks up the e7 pawn: e6 and e5 light up
+
+    window.undoMove(); // back to the start position, White to move
+
+    expect(document.querySelectorAll('.valid, .origin')).toHaveLength(0);
+    click(28); // e5, highlighted before the undo
+    expect(appState.game.board).toEqual(STARTING_BOARD);
+    expect(appState.turn).toBe('white');
+  });
+});

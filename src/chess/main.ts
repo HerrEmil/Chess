@@ -286,6 +286,16 @@ const undoMove = (): void => {
   setBoardFromState(appState.game.board);
   renderCapturedPieces();
 
+  // Drop a selection made before the undo: its highlighted squares belong to
+  // the position that was just taken back.
+  document
+    .querySelectorAll('.valid')
+    .forEach((el) => el.classList.remove('valid'));
+  document
+    .querySelectorAll('.origin')
+    .forEach((el) => el.classList.remove('origin'));
+  appState.inHand = '';
+
   // Update last move highlights
   document
     .querySelectorAll('.lastMove')
