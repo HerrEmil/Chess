@@ -5,7 +5,7 @@ A free and open source chess web app built with TypeScript. Play it at [herremil
 ## Features
 
 - Local multiplayer
-- Singleplayer vs AI with 3 difficulty levels
+- Singleplayer vs AI with 6 difficulty levels (search depth 1-6 ply)
 - Pawn promotion
 - Castling
 - En passant
