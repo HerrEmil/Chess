@@ -6,7 +6,8 @@ const css = readFileSync('build/default.css', 'utf8');
 const minified = css
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/\s+/g, ' ')
-  .replace(/\s*([{}:;,>+~])\s*/g, '$1')
+  // "+" keeps its spaces: calc() requires them around + and -.
+  .replace(/\s*([{}:;,>~])\s*/g, '$1')
   .replace(/;}/g, '}')
   .trim();
 
