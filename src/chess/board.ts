@@ -258,6 +258,9 @@ export const bindEvents = (): void => {
     const targetTd = targetEl.closest('#board td');
     if (!targetTd) return;
 
+    // The promotion dialog is modal: no moves until a piece has been chosen.
+    if (appState.game.pawn.pawnToConvert !== -1) return;
+
     const clickedLocation = parseInt(targetTd.id, 10);
     // --- Path A: a piece is already selected ---
     if (selectedSquare !== null) {

@@ -264,6 +264,8 @@ const restoreSnapshot = (snap: GameSnapshot): void => {
 
 const undoMove = (): void => {
   if (moveHistory.length === 0) return;
+  // The promotion dialog is modal: the pending move is not finished yet.
+  if (appState.game.pawn.pawnToConvert !== -1) return;
 
   // If playing vs AI, undo 2 moves (AI + player) to get back to player's turn
   const isVsAI =
