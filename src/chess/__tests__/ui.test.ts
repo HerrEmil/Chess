@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { appState, moveHistory, pieceOnIndex } from '../main.js';
 import { setBoardFromState } from '../board.js';
 import { STARTING_BOARD, boardWithPieces } from './helpers.js';
@@ -126,5 +126,40 @@ describe('pawn promotion dialog', () => {
     expect(pieceOnIndex({ board: appState.game.board, pieceIndex: 0 })).toBe(
       'q',
     );
+  });
+});
+
+describe('undo against the AI', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('does not take back the AI opening move, which would leave the AI on move with nothing scheduled', () => {
+    startGame('AI - 1 ply', 'Player');
+    vi.runAllTimers(); // the AI plays White's first move
+    expect(appState.turn).toBe('black');
+    const boardAfterAiMove = appState.game.board.slice();
+
+    window.undoMove();
+
+    expect(appState.turn).toBe('black');
+    expect(appState.game.board).toEqual(boardAfterAiMove);
+  });
+
+  it('takes back the player move together with the AI reply', () => {
+    startGame('Player', 'AI - 1 ply');
+    click(52);
+    click(36); // e2-e4
+    vi.runAllTimers(); // the AI replies
+    expect(appState.turn).toBe('white');
+
+    window.undoMove();
+
+    expect(appState.turn).toBe('white');
+    expect(appState.game.board).toEqual(STARTING_BOARD);
   });
 });

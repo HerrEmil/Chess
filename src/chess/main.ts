@@ -271,7 +271,11 @@ const undoMove = (): void => {
   const isVsAI =
     (appState.turn === 'white' && appState.game.blackAI) ||
     (appState.turn === 'black' && appState.game.whiteAI);
-  const steps = isVsAI && moveHistory.length >= 2 ? 2 : 1;
+  // Only the AI's move to take back (it opened the game, or the page was
+  // reloaded): undoing it alone would leave the AI on move with nothing to
+  // start it.
+  if (isVsAI && moveHistory.length < 2) return;
+  const steps = isVsAI ? 2 : 1;
 
   for (let i = 0; i < steps; i += 1) {
     const snap = moveHistory.pop();
