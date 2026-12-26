@@ -410,6 +410,44 @@ describe('castling', () => {
     expect(moves).not.toContain(62);
   });
 
+  it('cannot castle kingside over an enemy piece on f1', () => {
+    const board = boardWithPieces([
+      { piece: 'k', index: 60 }, // e1
+      { piece: 'r', index: 63 }, // h1
+      { piece: 'N', index: 61 }, // black knight on f1: capturable, not a check
+      { piece: 'K', index: 4 },
+    ]);
+    const moves = getValid(60, board, null, ALL_CASTLE);
+    expect(moves).toContain(61); // the king may still capture it
+    expect(moves).not.toContain(62);
+  });
+
+  it('cannot castle queenside over an enemy piece on d1', () => {
+    const board = boardWithPieces([
+      { piece: 'k', index: 60 }, // e1
+      { piece: 'r', index: 56 }, // a1
+      { piece: 'B', index: 59 }, // black bishop on d1: capturable, not a check
+      { piece: 'K', index: 4 },
+    ]);
+    const moves = getValid(60, board, null, ALL_CASTLE);
+    expect(moves).toContain(59);
+    expect(moves).not.toContain(58);
+  });
+
+  it('black cannot castle over an enemy piece on f8 or d8', () => {
+    const board = boardWithPieces([
+      { piece: 'K', index: 4 }, // e8
+      { piece: 'R', index: 0 }, // a8
+      { piece: 'R', index: 7 }, // h8
+      { piece: 'n', index: 5 }, // white knight on f8
+      { piece: 'b', index: 3 }, // white bishop on d8
+      { piece: 'k', index: 60 },
+    ]);
+    const moves = getValid(4, board, null, ALL_CASTLE);
+    expect(moves).not.toContain(6);
+    expect(moves).not.toContain(2);
+  });
+
   it('cannot castle when in check', () => {
     const board = boardWithPieces([
       { piece: 'k', index: 60 }, // e1

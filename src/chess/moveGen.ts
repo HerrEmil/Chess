@@ -330,14 +330,14 @@ const getCastlingMoves = ({
       ? [
           {
             allowed: castle.blackShortCastle,
-            emptySquares: [6],
+            emptySquares: [5, 6],
             kingPos: 4,
             target: 6,
             throughSquare: 5,
           },
           {
             allowed: castle.blackLongCastle,
-            emptySquares: [2, 1],
+            emptySquares: [3, 2, 1],
             kingPos: 4,
             target: 2,
             throughSquare: 3,
@@ -346,14 +346,14 @@ const getCastlingMoves = ({
       : [
           {
             allowed: castle.whiteShortCastle,
-            emptySquares: [62],
+            emptySquares: [61, 62],
             kingPos: 60,
             target: 62,
             throughSquare: 61,
           },
           {
             allowed: castle.whiteLongCastle,
-            emptySquares: [58, 57],
+            emptySquares: [59, 58, 57],
             kingPos: 60,
             target: 58,
             throughSquare: 59,
