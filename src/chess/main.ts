@@ -585,6 +585,14 @@ export const checkTurnEnd = (
     };
   }
 
+  if (
+    !sideHasLegalMove(game.board, newTurn, game.enPassantTarget, game.castle)
+  ) {
+    const result = isInCheck(game.board, newTurn) ? 'checkmate' : 'stalemate';
+    return { gameEnd: result, newTurn, positionEntry, shouldTriggerAI: false };
+  }
+
+  // After the mate check: a mating move that is also the 100th half-move wins.
   if (game.halfMoveClock >= 100) {
     return {
       gameEnd: 'fifty-move',
@@ -592,13 +600,6 @@ export const checkTurnEnd = (
       positionEntry,
       shouldTriggerAI: false,
     };
-  }
-
-  if (
-    !sideHasLegalMove(game.board, newTurn, game.enPassantTarget, game.castle)
-  ) {
-    const result = isInCheck(game.board, newTurn) ? 'checkmate' : 'stalemate';
-    return { gameEnd: result, newTurn, positionEntry, shouldTriggerAI: false };
   }
 
   const shouldTriggerAI =

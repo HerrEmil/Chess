@@ -168,6 +168,19 @@ describe('checkTurnEnd', () => {
     expect(result.gameEnd).toBe('fifty-move');
   });
 
+  it('reports checkmate, not a fifty-move draw, when the 100th half-move mates', () => {
+    const board = boardWithPieces([
+      { piece: 'K', index: 7 },
+      { piece: 'P', index: 14 },
+      { piece: 'P', index: 15 },
+      { piece: 'r', index: 0 },
+      { piece: 'k', index: 60 },
+    ]);
+    const game = makeGame({ board, halfMoveClock: 100 });
+    const result = checkTurnEnd(game, 'white');
+    expect(result.gameEnd).toBe('checkmate');
+  });
+
   it('sets shouldTriggerAI when next player is AI', () => {
     const game = makeGame({ blackAI: true });
     const result = checkTurnEnd(game, 'white');
