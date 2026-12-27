@@ -39,6 +39,48 @@ describe('per-color piece-square mirroring', () => {
 });
 
 /*
+ * The endgame term (drive the enemy king to the edge, bring your own king up)
+ * is credited to the side that is ahead and charged to the side that is behind,
+ * so the two perspectives on one position stay exact negations. Negamax relies
+ * on that: at odd search depths the leaves are scored from the defender's side.
+ */
+describe('endgame bonus', () => {
+  const W = 3; // mobility weight, matching the production leaf
+  const rookUp = boardWithPieces([
+    { piece: 'k', index: 42 }, // white king c3
+    { piece: 'r', index: 56 }, // white rook a1
+    { piece: 'K', index: 28 }, // black king e5
+  ]);
+  const rookDown = boardWithPieces([
+    { piece: 'K', index: 18 }, // black king c6
+    { piece: 'R', index: 0 }, // black rook a8
+    { piece: 'k', index: 36 }, // white king e4
+  ]);
+
+  it.each([
+    ['white is a rook up', rookUp],
+    ['black is a rook up', rookDown],
+  ])('is antisymmetric when %s', (_name, board) => {
+    expect(evaluate(board, 'black')).toBe(-evaluate(board, 'white'));
+    expect(
+      evaluate(board, 'black', true, true, true, true, true, W, true),
+    ).toBe(-evaluate(board, 'white', true, true, true, true, true, W, true));
+  });
+
+  it('charges the side that is behind for a cornered king', () => {
+    // Same material as `rookUp`, black king on a8 instead of e5: the defender
+    // must score the corner as worse than the centre.
+    const cornered = boardWithPieces([
+      { piece: 'k', index: 42 }, // white king c3
+      { piece: 'r', index: 56 }, // white rook a1
+      { piece: 'K', index: 0 }, // black king a8
+    ]);
+    expect(evaluate(cornered, 'black')).toBe(-evaluate(cornered, 'white'));
+    expect(evaluate(cornered, 'black')).toBeLessThan(evaluate(rookUp, 'black'));
+  });
+});
+
+/*
  * Experiment #2: quiescence search. At the search horizon the engine now
  * resolves pending captures before scoring, instead of taking the raw static
  * eval mid-exchange (the horizon effect). These tests pin the two properties

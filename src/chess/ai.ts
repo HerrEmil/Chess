@@ -248,6 +248,21 @@ const endgameBonus = (
   return edgeBonus + proximityBonus;
 };
 
+// The endgame term from `currentColor`'s perspective: the bonus for the side
+// that is ahead, and the same amount charged to the side that is behind, so the
+// two perspectives on a position stay exact negations (negamax needs that).
+const endgameDelta = (
+  board: readonly string[],
+  currentColor: color,
+  materialDiff: number,
+): number => {
+  if (materialDiff > 300) return endgameBonus(board, currentColor);
+  if (materialDiff < -300) {
+    return -endgameBonus(board, oppositeColor(currentColor));
+  }
+  return 0;
+};
+
 /*
  * Bishop-pair bonus. Two bishops cover both square colors and coordinate far
  * better than a bishop plus a knight — worth roughly half a pawn in practice —
@@ -599,7 +614,7 @@ export const evaluate = (
   });
 
   const materialDiff = currentValue - opponentValue;
-  const endgame = materialDiff > 300 ? endgameBonus(board, currentColor) : 0;
+  const endgame = endgameDelta(board, currentColor, materialDiff);
   const pairDelta = bishopPair ? bishopPairDelta(board, currentColor) : 0;
   const rookDelta = rookFile ? rookFileDelta(board, currentColor) : 0;
   const mobilityScore = mobilityDelta(board, currentColor, mobility);
