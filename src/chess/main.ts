@@ -421,7 +421,7 @@ export type MoveResult = {
   halfMoveClock: number;
 };
 
-const computeCastlingRookMove = (
+export const computeCastlingRookMove = (
   castle: CastleState,
   origin: number,
   destination: number,

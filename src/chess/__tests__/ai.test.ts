@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { AI, negamax } from '../ai.js';
 import { boardWithPieces } from './helpers.js';
-import { boardAfterMove, positionKey } from '../main.js';
+import { boardAfterMove, mailboxIndex, positionKey } from '../main.js';
 import type { CastleState } from '../main.js';
 import { isInCheck } from '../moveGen.js';
 import { getAllValidMoves, getPiecesOfColor } from '../util.js';
@@ -158,6 +158,89 @@ describe('negamax legality', () => {
     const resultBoard = boardAfterMove(board, bestStart, bestGoal);
     expect(isInCheck(resultBoard, 'white')).toBe(false);
   });
+});
+
+describe('castling in the search', () => {
+  it('finds a mate that only castling delivers', () => {
+    // O-O is the only mate in one: the rook lands on f1 and checks the black
+    // king on f3 down the f-file, and the white king on g1 covers f2 and g2.
+    // The knight covers e2/e4 and the pawns e3, g3 and g4. Rh1-f1+ is not mate
+    // (the king escapes to g2), so the search has to move the rook when it
+    // castles to see it.
+    const board = boardWithPieces([
+      { piece: 'K', index: 45 }, // black king f3
+      { piece: 'k', index: 60 }, // white king e1
+      { piece: 'r', index: 63 }, // white rook h1
+      { piece: 'n', index: 42 }, // white knight c3
+      { piece: 'p', index: 51 }, // white pawn d2
+      { piece: 'p', index: 55 }, // white pawn h2
+      { piece: 'p', index: 47 }, // white pawn h3
+    ]);
+
+    const [bestStart, bestGoal, score] = negamax(
+      board,
+      'white',
+      2,
+      -100000,
+      100000,
+      null,
+      { ...NO_CASTLE, whiteShortCastle: true },
+    );
+
+    expect([bestStart, bestGoal]).toEqual([60, 62]);
+    expect(score).toBeGreaterThanOrEqual(50000);
+  });
+
+  it.each([
+    ['white', 'short', 60, 62, 63, 61],
+    ['white', 'long', 60, 58, 56, 59],
+    ['black', 'short', 4, 6, 7, 5],
+    ['black', 'long', 4, 2, 0, 3],
+  ] as const)(
+    'moves the rook when %s castles %s',
+    (side, _wing, kingFrom, kingTo, rookFrom, rookTo) => {
+      const board = boardWithPieces([
+        { piece: 'K', index: 4 }, // black king e8
+        { piece: 'R', index: 0 }, // black rook a8
+        { piece: 'R', index: 7 }, // black rook h8
+        { piece: 'k', index: 60 }, // white king e1
+        { piece: 'r', index: 56 }, // white rook a1
+        { piece: 'r', index: 63 }, // white rook h1
+      ]);
+      const king = board[mailboxIndex[kingFrom]];
+      const rook = board[mailboxIndex[rookFrom]];
+
+      // Record every position the depth-1 search hands to its leaf evaluator.
+      const leaves: (readonly string[])[] = [];
+      negamax(
+        board,
+        side,
+        1,
+        -100000,
+        100000,
+        null,
+        {
+          whiteShortCastle: true,
+          whiteLongCastle: true,
+          blackShortCastle: true,
+          blackLongCastle: true,
+        },
+        new Map(),
+        (leaf) => {
+          leaves.push(leaf);
+          return 0;
+        },
+      );
+
+      // Only castling takes the king two squares, so exactly one leaf has it there.
+      const castled = leaves.filter(
+        (leaf) => leaf[mailboxIndex[kingTo]] === king,
+      );
+      expect(castled).toHaveLength(1);
+      expect(castled[0][mailboxIndex[rookTo]]).toBe(rook);
+      expect(castled[0][mailboxIndex[rookFrom]]).toBe('-');
+    },
+  );
 });
 
 describe('checkmate and stalemate detection', () => {

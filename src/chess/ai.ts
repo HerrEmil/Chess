@@ -1,6 +1,7 @@
 import {
   boardAfterMove,
   computeCastleState,
+  computeCastlingRookMove,
   type CastleState,
   mailboxIndex,
   makeMove,
@@ -1074,6 +1075,20 @@ const orderMoves = (
   return moveList;
 };
 
+// Board after a search move. Castling is a king move that also moves the rook,
+// exactly as `applyMove` plays it in the real game.
+const searchChildBoard = (
+  board: readonly string[],
+  start: number,
+  goal: number,
+  enPassantTarget: number | null,
+  castle: CastleState,
+): readonly string[] => {
+  const child = boardAfterMove(board, start, goal, enPassantTarget);
+  const rookMove = computeCastlingRookMove(castle, start, goal);
+  return rookMove ? boardAfterMove(child, rookMove[0], rookMove[1]) : child;
+};
+
 export const negamax = (
   board: readonly string[],
   currentPlayer: color,
@@ -1122,7 +1137,13 @@ export const negamax = (
   const checkRepetition = searchDepth >= 2 && posHistory.size > 0;
 
   for (const { start, goal } of moveList) {
-    const childBoard = boardAfterMove(board, start, goal, enPassantTarget);
+    const childBoard = searchChildBoard(
+      board,
+      start,
+      goal,
+      enPassantTarget,
+      castle,
+    );
     const childEp = computeEnPassantTarget(board, start, goal);
     const childCastle = computeCastleState(castle, start, goal);
 
