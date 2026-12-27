@@ -129,6 +129,33 @@ describe('pawn promotion dialog', () => {
   });
 });
 
+describe('draw by insufficient material', () => {
+  it('ends the game and tells the players when a capture leaves bare kings', () => {
+    // White king e1 takes the undefended black rook on d2; black king on e8.
+    startGame(
+      'Player',
+      'Player',
+      boardWithPieces([
+        { piece: 'k', index: 60 },
+        { piece: 'R', index: 51 },
+        { piece: 'K', index: 4 },
+      ]),
+    );
+    click(60);
+    click(51);
+
+    const menu = document.getElementById('startMenu')!;
+    expect(menu.textContent).toContain('Draw — insufficient material!');
+    expect(menu.textContent).toContain('Nobody won the game!');
+    expect(
+      document.getElementById('background')!.classList.contains('hidden'),
+    ).toBe(false);
+    expect(
+      document.getElementById('undoBtn')!.classList.contains('hidden'),
+    ).toBe(true);
+  });
+});
+
 describe('undo against the AI', () => {
   beforeEach(() => {
     vi.useFakeTimers();

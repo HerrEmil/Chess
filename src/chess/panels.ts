@@ -88,6 +88,7 @@ export const endGame = (result: GameResult): void => {
   const titles: Record<GameResult, string> = {
     checkmate: 'Checkmate!',
     'fifty-move': 'Draw — 50-move rule!',
+    'insufficient-material': 'Draw — insufficient material!',
     repetition: 'Draw — threefold repetition!',
     stalemate: 'Stalemate!',
   };

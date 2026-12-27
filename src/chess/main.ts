@@ -14,7 +14,8 @@ export type GameResult =
   | 'checkmate'
   | 'stalemate'
   | 'fifty-move'
-  | 'repetition';
+  | 'repetition'
+  | 'insufficient-material';
 
 export type CastleState = {
   blackLongCastle: boolean;
@@ -576,6 +577,33 @@ export type TurnEndResult = {
   shouldTriggerAI: boolean;
 };
 
+// True when no sequence of legal moves can mate either king: bare kings, a
+// single bishop or knight against a bare king, or one bishop each with both
+// bishops on squares of the same color.
+const hasInsufficientMaterial = (board: readonly string[]): boolean => {
+  const minors: { index: number; piece: string }[] = [];
+  for (let index = 0; index < 64; index += 1) {
+    const piece = pieceOnIndex({ board, pieceIndex: index });
+    if (piece !== '-' && piece.toLowerCase() !== 'k') {
+      // A pawn, rook or queen is enough to mate with.
+      if (!'bn'.includes(piece.toLowerCase())) return false;
+      minors.push({ index, piece });
+    }
+  }
+  if (minors.length < 2) return true;
+  if (minors.length > 2) return false;
+
+  const [first, second] = minors;
+  const squareColor = (index: number): number =>
+    (Math.floor(index / 8) + (index % 8)) % 2;
+  return (
+    first.piece.toLowerCase() === 'b' &&
+    second.piece.toLowerCase() === 'b' &&
+    first.piece !== second.piece &&
+    squareColor(first.index) === squareColor(second.index)
+  );
+};
+
 export const checkTurnEnd = (
   game: GlobalChess,
   currentTurn: color,
@@ -606,6 +634,15 @@ export const checkTurnEnd = (
   ) {
     const result = isInCheck(game.board, newTurn) ? 'checkmate' : 'stalemate';
     return { gameEnd: result, newTurn, positionEntry, shouldTriggerAI: false };
+  }
+
+  if (hasInsufficientMaterial(game.board)) {
+    return {
+      gameEnd: 'insufficient-material',
+      newTurn,
+      positionEntry,
+      shouldTriggerAI: false,
+    };
   }
 
   // After the mate check: a mating move that is also the 100th half-move wins.

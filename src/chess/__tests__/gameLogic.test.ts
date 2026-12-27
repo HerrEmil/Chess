@@ -181,6 +181,78 @@ describe('checkTurnEnd', () => {
     expect(result.gameEnd).toBe('checkmate');
   });
 
+  // Kings on e1 and e8, plus the given pieces.
+  const kingsWith = (
+    pieces: { piece: string; index: number }[] = [],
+  ): string[] =>
+    boardWithPieces([
+      { piece: 'k', index: 60 },
+      { piece: 'K', index: 4 },
+      ...pieces,
+    ]);
+
+  it('draws king against king', () => {
+    const game = makeGame({ board: kingsWith() });
+    const result = checkTurnEnd(game, 'white');
+    expect(result.gameEnd).toBe('insufficient-material');
+    expect(result.shouldTriggerAI).toBe(false);
+  });
+
+  it('draws a lone bishop against a bare king', () => {
+    const game = makeGame({ board: kingsWith([{ piece: 'b', index: 58 }]) });
+    expect(checkTurnEnd(game, 'white').gameEnd).toBe('insufficient-material');
+  });
+
+  it('draws a lone knight against a bare king', () => {
+    const game = makeGame({ board: kingsWith([{ piece: 'N', index: 1 }]) });
+    expect(checkTurnEnd(game, 'white').gameEnd).toBe('insufficient-material');
+  });
+
+  it('draws one bishop each when both stand on the same color', () => {
+    // White bishop c1 and black bishop f8 are both on dark squares.
+    const game = makeGame({
+      board: kingsWith([
+        { piece: 'b', index: 58 },
+        { piece: 'B', index: 5 },
+      ]),
+    });
+    expect(checkTurnEnd(game, 'white').gameEnd).toBe('insufficient-material');
+  });
+
+  it('plays on with one bishop each on opposite colors', () => {
+    // White bishop c1 is on a dark square, black bishop c8 on a light one.
+    const game = makeGame({
+      board: kingsWith([
+        { piece: 'b', index: 58 },
+        { piece: 'B', index: 2 },
+      ]),
+    });
+    expect(checkTurnEnd(game, 'white').gameEnd).toBeNull();
+  });
+
+  it('plays on while a mate can still be reached', () => {
+    const stillAlive = [
+      [{ piece: 'p', index: 52 }], // a pawn can promote
+      [{ piece: 'r', index: 56 }],
+      [
+        { piece: 'n', index: 57 },
+        { piece: 'N', index: 1 },
+      ], // a knight each
+      [
+        { piece: 'n', index: 57 },
+        { piece: 'n', index: 62 },
+      ], // two knights against a bare king
+      [
+        { piece: 'b', index: 58 },
+        { piece: 'N', index: 1 },
+      ], // bishop against knight
+    ];
+    for (const pieces of stillAlive) {
+      const game = makeGame({ board: kingsWith(pieces) });
+      expect(checkTurnEnd(game, 'white').gameEnd).toBeNull();
+    }
+  });
+
   it('sets shouldTriggerAI when next player is AI', () => {
     const game = makeGame({ blackAI: true });
     const result = checkTurnEnd(game, 'white');
