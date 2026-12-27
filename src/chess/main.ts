@@ -7,8 +7,8 @@ import {
   setLabels,
 } from './board.js';
 import { convertPawn, endGame, startGame } from './panels.js';
-import { sideHasLegalMove } from './util.js';
-import { isInCheck } from './moveGen.js';
+import { getPiecesOfColor, sideHasLegalMove } from './util.js';
+import { getValid, isInCheck } from './moveGen.js';
 
 export type GameResult =
   | 'checkmate'
@@ -604,6 +604,46 @@ const hasInsufficientMaterial = (board: readonly string[]): boolean => {
   );
 };
 
+// True when a pawn of `turn` can legally capture en passant on `square`.
+const canCaptureEnPassant = (
+  game: GlobalChess,
+  turn: color,
+  square: number,
+): boolean =>
+  getPiecesOfColor(game.board, turn).some(
+    (piece) =>
+      pieceOnIndex({ board: game.board, pieceIndex: piece }).toLowerCase() ===
+        'p' &&
+      getValid(piece, game.board, square, game.castle).includes(square),
+  );
+
+// positionKey carries the en passant square after every double pawn push, but
+// by the rules that square only sets two positions apart when a pawn can
+// actually capture on it. The search shares both the key and the history, so
+// those stay as they are: this counts the earlier occurrence of the current
+// position that is stored under a square no pawn could capture on.
+const occurrencesWithDeadEnPassant = (
+  game: GlobalChess,
+  turn: color,
+): number => {
+  // A position right after a double pawn push cannot have occurred before.
+  if (game.enPassantTarget !== null) return 0;
+
+  // The squares a pawn of the side not to move can have passed over.
+  const firstSquare = turn === 'black' ? 40 : 16;
+  let occurrences = 0;
+  for (let square = firstSquare; square < firstSquare + 8; square += 1) {
+    const seen =
+      game.positionHistory.get(
+        positionKey(game.board, turn, game.castle, square),
+      ) ?? 0;
+    if (seen > 0 && !canCaptureEnPassant(game, turn, square)) {
+      occurrences += seen;
+    }
+  }
+  return occurrences;
+};
+
 export const checkTurnEnd = (
   game: GlobalChess,
   currentTurn: color,
@@ -620,7 +660,7 @@ export const checkTurnEnd = (
   const count = (game.positionHistory.get(key) ?? 0) + 1;
   const positionEntry = { count, key };
 
-  if (count >= 3) {
+  if (count + occurrencesWithDeadEnPassant(game, newTurn) >= 3) {
     return {
       gameEnd: 'repetition',
       newTurn,

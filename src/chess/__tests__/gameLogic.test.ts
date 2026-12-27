@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import type { color } from '../ai.js';
 import {
   applyMove,
   checkTurnEnd,
   shouldConvertPawn,
+  type GameResult,
   type GlobalChess,
 } from '../main.js';
 import { STARTING_BOARD, boardWithPieces } from './helpers.js';
@@ -160,6 +162,67 @@ describe('checkTurnEnd', () => {
     // Third call triggers repetition
     result = checkTurnEnd(game, 'white');
     expect(result.gameEnd).toBe('repetition');
+  });
+
+  // Plays the moves the way makeMove and switchTurn do, White first, and
+  // returns how each turn ended.
+  const playMoves = (
+    game: GlobalChess,
+    moves: [number, number][],
+  ): (GameResult | null)[] => {
+    let turn: color = 'white';
+    return moves.map(([origin, destination]) => {
+      const moved = applyMove(game, origin, destination);
+      game.board = moved.board;
+      game.castle = moved.castle;
+      game.enPassantTarget = moved.enPassantTarget;
+      game.halfMoveClock = moved.halfMoveClock;
+      const result = checkTurnEnd(game, turn);
+      game.positionHistory.set(
+        result.positionEntry.key,
+        result.positionEntry.count,
+      );
+      turn = result.newTurn;
+      return result.gameEnd;
+    });
+  };
+
+  // ...Nf6, Nf3, ...Ng8, Ng1: back to the same position, Black to move.
+  const knightsOutAndBack: [number, number][] = [
+    [6, 21],
+    [62, 45],
+    [21, 6],
+    [45, 62],
+  ];
+
+  it('counts a position first reached by a double pawn push that no pawn can capture en passant', () => {
+    // After 1. e4 the en passant square is e3, but Black has no pawn next to
+    // e4. The position returns after each knight round trip: three occurrences.
+    const ends = playMoves(makeGame(), [
+      [52, 36],
+      ...knightsOutAndBack,
+      ...knightsOutAndBack,
+    ]);
+    expect(ends).toEqual([...Array<null>(8).fill(null), 'repetition']);
+  });
+
+  it('does not count that first occurrence when a pawn could capture en passant', () => {
+    // The black pawn on d4 can take 1. e4 en passant, so the position right
+    // after 1. e4 differs from the one the knights return to twice.
+    const board = boardWithPieces([
+      { piece: 'K', index: 4 },
+      { piece: 'N', index: 6 },
+      { piece: 'P', index: 35 },
+      { piece: 'p', index: 52 },
+      { piece: 'k', index: 60 },
+      { piece: 'n', index: 62 },
+    ]);
+    const ends = playMoves(makeGame({ board }), [
+      [52, 36],
+      ...knightsOutAndBack,
+      ...knightsOutAndBack,
+    ]);
+    expect(ends).toEqual(Array<null>(9).fill(null));
   });
 
   it('detects fifty-move rule', () => {
