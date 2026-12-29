@@ -1099,6 +1099,11 @@ const searchChildBoard = (
   enPassantTarget: number | null,
   castle: CastleState,
 ): readonly string[] => {
+  // The AI always promotes to a queen before the opponent replies.
+  const piece = board[mailboxIndex[start]];
+  if ((piece === 'p' && goal < 8) || (piece === 'P' && goal > 55)) {
+    return captureChild(board, start, goal);
+  }
   const child = boardAfterMove(board, start, goal, enPassantTarget);
   const rookMove = computeCastlingRookMove(castle, start, goal);
   return rookMove ? boardAfterMove(child, rookMove[0], rookMove[1]) : child;

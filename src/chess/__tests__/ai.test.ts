@@ -160,6 +160,42 @@ describe('negamax legality', () => {
   });
 });
 
+describe('promotion in the search', () => {
+  it.each([
+    ['white', 22, 7, 8, 0],
+    ['black', 46, 63, 48, 56],
+    ['white', 22, 7, 9, 0],
+    ['black', 46, 63, 49, 56],
+  ] as const)(
+    'sees mate when %s promotes with the king on %i and enemy king on %i from %i to %i',
+    (side, king, enemyKing, from, to) => {
+      // The king on the g-file covers the cornered king's escape squares.
+      // From the b-file the pawn must capture a rook to deliver mate.
+      const white = side === 'white';
+      const pieces: { piece: string; index: number }[] = [
+        { piece: white ? 'k' : 'K', index: king },
+        { piece: white ? 'K' : 'k', index: enemyKing },
+        { piece: white ? 'p' : 'P', index: from },
+      ];
+      if (from % 8 === 1) {
+        pieces.push({ piece: white ? 'R' : 'r', index: to });
+      }
+
+      const [start, goal, score] = negamax(
+        boardWithPieces(pieces),
+        side,
+        4,
+        -100000,
+        100000,
+        null,
+        NO_CASTLE,
+      );
+      expect([start, goal]).toEqual([from, to]);
+      expect(score).toBeGreaterThanOrEqual(50000);
+    },
+  );
+});
+
 describe('castling in the search', () => {
   it('finds a mate that only castling delivers', () => {
     // O-O is the only mate in one: the rook lands on f1 and checks the black
