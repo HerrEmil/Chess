@@ -3,7 +3,6 @@ import {
   bindEvents,
   buildBoard,
   setBoardFromState,
-  setBoard,
   setLabels,
 } from './board.js';
 import { convertPawn, endGame, startGame } from './panels.js';
@@ -81,13 +80,19 @@ export const pieceOnIndex = ({
   readonly pieceIndex: number;
 }): string => board[mailboxIndex[pieceIndex]];
 
-const setTurnVisible = (side: color, visible: boolean): void => {
-  document
-    .getElementById(`${side}Turn2`)!
-    .classList.toggle('invisible', !visible);
-  document
-    .getElementById(`${side}Turn2Landscape`)
-    ?.classList.toggle('invisible', !visible);
+const renderTurn = (turn: color): void => {
+  for (const side of ['white', 'black'] as const) {
+    const visible = turn === side;
+    document
+      .querySelectorAll(`.${side}`)
+      .forEach((el) => el.classList.toggle('notYourTurn', !visible));
+    document
+      .getElementById(`${side}Turn2`)!
+      .classList.toggle('invisible', !visible);
+    document
+      .getElementById(`${side}Turn2Landscape`)
+      ?.classList.toggle('invisible', !visible);
+  }
 };
 
 type GameSnapshot = {
@@ -132,7 +137,7 @@ export const appState = {
     pawn: { pawnToConvert: -1 },
     positionHistory: new Map(),
   } as Partial<GlobalChess> as GlobalChess,
-  inHand: '' as number | string,
+  inHand: null as number | null,
   lastMove: null as { from: number; to: number } | null,
   turn: '' as color,
 };
@@ -156,13 +161,17 @@ export const saveGame = (): void => {
     whiteAI: appState.game.whiteAI,
     whitePly: AI.whitePly,
   };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // Storage can be blocked or full. Continue the game in memory.
+  }
 };
 
 export const restoreGame = (): boolean => {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) return false;
   try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
     const data = JSON.parse(raw) as {
       board: string[];
       capturedPieces?: { black: string[]; white: string[] };
@@ -196,7 +205,11 @@ export const restoreGame = (): boolean => {
 };
 
 export const clearSavedGame = (): void => {
-  localStorage.removeItem(STORAGE_KEY);
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // A storage restriction must not prevent a restart.
+  }
 };
 
 const restartGame = (): void => {
@@ -263,6 +276,19 @@ const restoreSnapshot = (snap: GameSnapshot): void => {
   appState.turn = snap.turn;
 };
 
+export const isAIPlayer = (game: GlobalChess, turn: color): boolean =>
+  turn === 'white' ? game.whiteAI : game.blackAI;
+
+const scheduleAI = (): void => {
+  const { board, castle, enPassantTarget, positionHistory } = appState.game;
+  const { turn } = appState;
+  setTimeout(() => {
+    // Undo can replace the board before the computer's turn begins.
+    if (appState.game.board !== board) return;
+    makeAIMove(board, turn, enPassantTarget, castle, positionHistory);
+  }, 10);
+};
+
 const undoMove = (): void => {
   if (moveHistory.length === 0) return;
   // The promotion dialog is modal: the pending move is not finished yet.
@@ -295,7 +321,7 @@ const undoMove = (): void => {
   document
     .querySelectorAll('.origin')
     .forEach((el) => el.classList.remove('origin'));
-  appState.inHand = '';
+  appState.inHand = null;
 
   // Update last move highlights
   document
@@ -310,18 +336,9 @@ const undoMove = (): void => {
       ?.classList.add('lastMove');
   }
 
-  // Update turn indicators
-  const opponent: color = appState.turn === 'white' ? 'black' : 'white';
-  document
-    .querySelectorAll(`.${opponent}`)
-    .forEach((el) => el.classList.add('notYourTurn'));
-  setTurnVisible(opponent, false);
-  document
-    .querySelectorAll(`.${appState.turn}`)
-    .forEach((el) => el.classList.remove('notYourTurn'));
-  setTurnVisible(appState.turn, true);
-
+  renderTurn(appState.turn);
   saveGame();
+  if (isAIPlayer(appState.game, appState.turn)) scheduleAI();
 };
 window.undoMove = undoMove;
 
@@ -337,33 +354,10 @@ const initChess = (): void => {
     document.getElementById('background')!.classList.add('hidden');
     document.getElementById('restartBtn')!.classList.remove('hidden');
     document.getElementById('undoBtn')!.classList.remove('hidden');
-    // Set turn indicators
-    const opponent: color = appState.turn === 'white' ? 'black' : 'white';
-    document
-      .querySelectorAll(`.${opponent}`)
-      .forEach((el) => el.classList.add('notYourTurn'));
-    setTurnVisible(opponent, false);
-    document
-      .querySelectorAll(`.${appState.turn}`)
-      .forEach((el) => el.classList.remove('notYourTurn'));
-    setTurnVisible(appState.turn, true);
-    // If it's AI's turn, trigger AI move
-    if (
-      (appState.turn === 'black' && appState.game.blackAI) ||
-      (appState.turn === 'white' && appState.game.whiteAI)
-    ) {
-      setTimeout(() => {
-        makeAIMove(
-          appState.game.board,
-          appState.turn,
-          appState.game.enPassantTarget,
-          appState.game.castle,
-          appState.game.positionHistory,
-        );
-      }, 10);
-    }
+    renderTurn(appState.turn);
+    if (isAIPlayer(appState.game, appState.turn)) scheduleAI();
   } else {
-    setBoard();
+    setBoardFromState(appState.game.board);
     appState.turn = 'black';
   }
 
@@ -577,30 +571,23 @@ export type TurnEndResult = {
   shouldTriggerAI: boolean;
 };
 
-// True when no sequence of legal moves can mate either king: bare kings, a
-// single bishop or knight against a bare king, or one bishop each with both
-// bishops on squares of the same color.
+// A lone knight cannot mate. Any number of bishops (including promotions)
+// cannot mate if they all cover the same color and no other material remains.
 const hasInsufficientMaterial = (board: readonly string[]): boolean => {
   const minors: { index: number; piece: string }[] = [];
   for (let index = 0; index < 64; index += 1) {
-    const piece = pieceOnIndex({ board, pieceIndex: index });
-    if (piece !== '-' && piece.toLowerCase() !== 'k') {
-      // A pawn, rook or queen is enough to mate with.
-      if (!'bn'.includes(piece.toLowerCase())) return false;
+    const piece = board[mailboxIndex[index]].toLowerCase();
+    if (piece !== '-' && piece !== 'k') {
+      if (piece !== 'b' && piece !== 'n') return false;
       minors.push({ index, piece });
     }
   }
   if (minors.length < 2) return true;
-  if (minors.length > 2) return false;
-
-  const [first, second] = minors;
   const squareColor = (index: number): number =>
     (Math.floor(index / 8) + (index % 8)) % 2;
-  return (
-    first.piece.toLowerCase() === 'b' &&
-    second.piece.toLowerCase() === 'b' &&
-    first.piece !== second.piece &&
-    squareColor(first.index) === squareColor(second.index)
+  const firstColor = squareColor(minors[0].index);
+  return minors.every(
+    ({ index, piece }) => piece === 'b' && squareColor(index) === firstColor,
   );
 };
 
@@ -695,9 +682,7 @@ export const checkTurnEnd = (
     };
   }
 
-  const shouldTriggerAI =
-    (newTurn === 'black' && game.blackAI) ||
-    (newTurn === 'white' && game.whiteAI);
+  const shouldTriggerAI = isAIPlayer(game, newTurn);
 
   return { gameEnd: null, newTurn, positionEntry, shouldTriggerAI };
 };
@@ -747,20 +732,8 @@ export const switchTurn = (): void => {
     result.positionEntry.count,
   );
 
-  // Hide the turn for the one that just moved
-  document
-    .querySelectorAll(`.${appState.turn}`)
-    .forEach((el) => el.classList.add('notYourTurn'));
-  setTurnVisible(appState.turn, false);
-
-  // Apply new turn
   appState.turn = result.newTurn;
-
-  // Show the turn for the one to move next
-  document
-    .querySelectorAll(`.${appState.turn}`)
-    .forEach((el) => el.classList.remove('notYourTurn'));
-  setTurnVisible(appState.turn, true);
+  renderTurn(appState.turn);
 
   if (result.gameEnd) {
     endGame(result.gameEnd);
@@ -769,17 +742,7 @@ export const switchTurn = (): void => {
 
   saveGame();
 
-  if (result.shouldTriggerAI) {
-    setTimeout(() => {
-      makeAIMove(
-        appState.game.board,
-        appState.turn,
-        appState.game.enPassantTarget,
-        appState.game.castle,
-        appState.game.positionHistory,
-      );
-    }, 10);
-  }
+  if (result.shouldTriggerAI) scheduleAI();
 };
 
 const pawnConversion = (pawnPosition: number): void => {
@@ -810,16 +773,6 @@ export const makeMove = (
   AIMove: boolean,
 ): void => {
   if (origin >= 0 && destination >= 0) {
-    if (appState.lastMove) {
-      document
-        .getElementById(`${appState.lastMove.from}`)
-        ?.classList.remove('lastMove');
-      document
-        .getElementById(`${appState.lastMove.to}`)
-        ?.classList.remove('lastMove');
-      appState.lastMove = null;
-    }
-
     document
       .getElementById(`${origin}`)!
       .querySelector('a')!
@@ -832,6 +785,16 @@ export const makeMove = (
       ).classList.contains('valid')
     ) {
       pushSnapshot();
+      if (appState.lastMove) {
+        document
+          .getElementById(`${appState.lastMove.from}`)
+          ?.classList.remove('lastMove');
+        document
+          .getElementById(`${appState.lastMove.to}`)
+          ?.classList.remove('lastMove');
+        appState.lastMove = null;
+      }
+
       const result = applyMove(appState.game, origin, destination);
       appState.game.board = result.board;
       appState.game.castle = result.castle;
@@ -881,7 +844,7 @@ export const makeMove = (
   document
     .querySelectorAll('.origin')
     .forEach((el) => el.classList.remove('origin'));
-  appState.inHand = '';
+  appState.inHand = null;
 };
 
 document.addEventListener('DOMContentLoaded', initChess);

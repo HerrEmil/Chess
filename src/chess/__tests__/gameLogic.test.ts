@@ -282,6 +282,20 @@ describe('checkTurnEnd', () => {
     expect(checkTurnEnd(game, 'white').gameEnd).toBe('insufficient-material');
   });
 
+  it('draws even with promoted bishops if every bishop is on the same color', () => {
+    const bishops = [
+      { piece: 'b', index: 58 },
+      { piece: 'b', index: 1 },
+    ];
+    const game = makeGame({ board: kingsWith(bishops) });
+    expect(checkTurnEnd(game, 'white').gameEnd).toBe('insufficient-material');
+
+    const third = makeGame({
+      board: kingsWith([...bishops, { piece: 'B', index: 5 }]),
+    });
+    expect(checkTurnEnd(third, 'white').gameEnd).toBe('insufficient-material');
+  });
+
   it('plays on with one bishop each on opposite colors', () => {
     // White bishop c1 is on a dark square, black bishop c8 on a light one.
     const game = makeGame({

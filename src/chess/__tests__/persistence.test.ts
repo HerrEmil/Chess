@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { AI } from '../ai.js';
 import {
   appState,
@@ -120,4 +120,19 @@ describe('positionHistory Map serialization', () => {
     expect(appState.game.positionHistory.get('def 456')).toBe(1);
     expect(appState.game.positionHistory.size).toBe(2);
   });
+});
+
+it('allows a game to proceed when the browser blocks storage', () => {
+  const blocked = vi
+    .spyOn(window, 'localStorage', 'get')
+    .mockImplementation(() => {
+      throw new DOMException('Storage blocked', 'SecurityError');
+    });
+  try {
+    expect(restoreGame()).toBe(false);
+    expect(saveGame).not.toThrow();
+    expect(clearSavedGame).not.toThrow();
+  } finally {
+    blocked.mockRestore();
+  }
 });

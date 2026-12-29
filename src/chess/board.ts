@@ -1,5 +1,5 @@
 import { getValid } from './moveGen.js';
-import { appState, mailboxIndex, makeMove } from './main.js';
+import { appState, isAIPlayer, mailboxIndex, makeMove } from './main.js';
 
 // Takes a column (0-7) and returns column label (A-H)
 export const intToCol = (charInt: number): string => 'ABCDEFGH'.charAt(charInt);
@@ -65,77 +65,6 @@ export const buildBoard = (): void => {
   // Grab the contents of the finished table and replace it with the contents of the #board element.
   document.getElementById('board')!.innerHTML = tableElement.innerHTML;
   scaleBoard();
-};
-
-// Fill board with chess setup.
-export const setBoard = (): void => {
-  document.querySelectorAll('td').forEach((td) => {
-    td.innerHTML = '';
-  });
-  document.getElementById('56')!.innerHTML =
-    '<a href="#" class="white rook">&#9820;</a>';
-  document.getElementById('57')!.innerHTML =
-    '<a href="#" class="white knight">&#9822;</a>';
-  document.getElementById('58')!.innerHTML =
-    '<a href="#" class="white bishop">&#9821;</a>';
-  document.getElementById('59')!.innerHTML =
-    '<a href="#" class="white queen">&#9819;</a>';
-  document.getElementById('60')!.innerHTML =
-    '<a href="#" class="white king">&#9818;</a>';
-  document.getElementById('61')!.innerHTML =
-    '<a href="#" class="white bishop">&#9821;</a>';
-  document.getElementById('62')!.innerHTML =
-    '<a href="#" class="white knight">&#9822;</a>';
-  document.getElementById('63')!.innerHTML =
-    '<a href="#" class="white rook">&#9820;</a>';
-  document.getElementById('48')!.innerHTML =
-    '<a href="#" class="white pawn">&#9823;&#xFE0E;</a>';
-  document.getElementById('49')!.innerHTML =
-    '<a href="#" class="white pawn">&#9823;&#xFE0E;</a>';
-  document.getElementById('50')!.innerHTML =
-    '<a href="#" class="white pawn">&#9823;&#xFE0E;</a>';
-  document.getElementById('51')!.innerHTML =
-    '<a href="#" class="white pawn">&#9823;&#xFE0E;</a>';
-  document.getElementById('52')!.innerHTML =
-    '<a href="#" class="white pawn">&#9823;&#xFE0E;</a>';
-  document.getElementById('53')!.innerHTML =
-    '<a href="#" class="white pawn">&#9823;&#xFE0E;</a>';
-  document.getElementById('54')!.innerHTML =
-    '<a href="#" class="white pawn">&#9823;&#xFE0E;</a>';
-  document.getElementById('55')!.innerHTML =
-    '<a href="#" class="white pawn">&#9823;&#xFE0E;</a>';
-  document.getElementById('0')!.innerHTML =
-    '<a href="#" class="black rook">&#9820;</a>';
-  document.getElementById('1')!.innerHTML =
-    '<a href="#" class="black knight">&#9822;</a>';
-  document.getElementById('2')!.innerHTML =
-    '<a href="#" class="black bishop">&#9821;</a>';
-  document.getElementById('3')!.innerHTML =
-    '<a href="#" class="black queen">&#9819;</a>';
-  document.getElementById('4')!.innerHTML =
-    '<a href="#" class="black king">&#9818;</a>';
-  document.getElementById('5')!.innerHTML =
-    '<a href="#" class="black bishop">&#9821;</a>';
-  document.getElementById('6')!.innerHTML =
-    '<a href="#" class="black knight">&#9822;</a>';
-  document.getElementById('7')!.innerHTML =
-    '<a href="#" class="black rook">&#9820;</a>';
-  document.getElementById('8')!.innerHTML =
-    '<a href="#" class="black pawn">&#9823;&#xFE0E;</a>';
-  document.getElementById('9')!.innerHTML =
-    '<a href="#" class="black pawn">&#9823;&#xFE0E;</a>';
-  document.getElementById('10')!.innerHTML =
-    '<a href="#" class="black pawn">&#9823;&#xFE0E;</a>';
-  document.getElementById('11')!.innerHTML =
-    '<a href="#" class="black pawn">&#9823;&#xFE0E;</a>';
-  document.getElementById('12')!.innerHTML =
-    '<a href="#" class="black pawn">&#9823;&#xFE0E;</a>';
-  document.getElementById('13')!.innerHTML =
-    '<a href="#" class="black pawn">&#9823;&#xFE0E;</a>';
-  document.getElementById('14')!.innerHTML =
-    '<a href="#" class="black pawn">&#9823;&#xFE0E;</a>';
-  document.getElementById('15')!.innerHTML =
-    '<a href="#" class="black pawn">&#9823;&#xFE0E;</a>';
 };
 
 const pieceInfo: Record<string, { color: string; html: string; type: string }> =
@@ -223,7 +152,6 @@ export const setLabels = (): void => {
 
 export const bindEvents = (): void => {
   const board = document.getElementById('board')!;
-  let selectedSquare: number | null = null;
 
   const clearSelection = (): void => {
     document
@@ -232,12 +160,10 @@ export const bindEvents = (): void => {
     document
       .querySelectorAll('.origin')
       .forEach((el) => el.classList.remove('origin'));
-    selectedSquare = null;
-    appState.inHand = '';
+    appState.inHand = null;
   };
 
   const selectPiece = (location: number): void => {
-    selectedSquare = location;
     appState.inHand = location;
     document.getElementById(`${location}`)!.classList.add('origin');
     markValids(
@@ -254,6 +180,7 @@ export const bindEvents = (): void => {
   board.addEventListener('dragstart', (e) => e.preventDefault());
 
   board.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || isAIPlayer(appState.game, appState.turn)) return;
     const targetEl = e.target as HTMLElement;
     const targetTd = targetEl.closest('#board td');
     if (!targetTd) return;
@@ -263,15 +190,13 @@ export const bindEvents = (): void => {
 
     const clickedLocation = parseInt(targetTd.id, 10);
     // --- Path A: a piece is already selected ---
-    if (selectedSquare !== null) {
+    if (appState.inHand !== null) {
       e.preventDefault();
 
       // Clicked a valid destination → execute move
       // makeMove checks .valid class and handles cleanup, so don't clearSelection first
       if (targetTd.classList.contains('valid')) {
-        const origin = selectedSquare;
-        selectedSquare = null;
-        makeMove(origin, clickedLocation, false);
+        makeMove(appState.inHand, clickedLocation, false);
         return;
       }
 
@@ -293,7 +218,11 @@ export const bindEvents = (): void => {
 
     // --- Path B: no selection, need a piece click ---
     const anchor = targetEl.closest('#board a');
-    if (!(anchor instanceof HTMLAnchorElement)) return;
+    if (
+      !(anchor instanceof HTMLAnchorElement) ||
+      !anchor.classList.contains(appState.turn)
+    )
+      return;
     e.preventDefault();
 
     const cell = targetTd;
@@ -372,10 +301,8 @@ export const bindEvents = (): void => {
       // Find the drop target cell under the pointer
       const dropEl = document.elementFromPoint(ev.clientX, ev.clientY);
       const dropTd = dropEl?.closest('#board td') as HTMLElement | null;
-      if (dropTd) {
-        const origin = selectedSquare!;
-        selectedSquare = null;
-        makeMove(origin, parseInt(dropTd.id, 10), false);
+      if (dropTd && appState.inHand === location) {
+        makeMove(location, parseInt(dropTd.id, 10), false);
       } else {
         cancelDrag();
       }

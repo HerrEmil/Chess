@@ -177,6 +177,37 @@ describe('undo against the AI', () => {
     expect(appState.game.board).toEqual(boardAfterAiMove);
   });
 
+  it('does not play for the human when undo beats the pending AI reply', () => {
+    startGame('Player', 'AI - 1 ply');
+    click(52);
+    click(36);
+    window.undoMove();
+    vi.runAllTimers();
+    expect(appState.game.board).toEqual(STARTING_BOARD);
+    expect(moveHistory).toHaveLength(0);
+  });
+
+  it('ignores board input while waiting for the computer', () => {
+    startGame('AI - 1 ply', 'Player');
+    click(52);
+    click(36);
+    expect(moveHistory).toHaveLength(0);
+    vi.runAllTimers();
+    expect(moveHistory).toHaveLength(1);
+  });
+
+  it('restores the previous AI move highlights with the position', () => {
+    startGame('AI - 1 ply', 'Player');
+    vi.runAllTimers();
+    const highlighted = [...document.querySelectorAll('.lastMove')];
+    expect(highlighted).toHaveLength(2);
+    click(12);
+    click(28);
+    vi.runAllTimers();
+    window.undoMove();
+    expect([...document.querySelectorAll('.lastMove')]).toEqual(highlighted);
+  });
+
   it('takes back the player move together with the AI reply', () => {
     startGame('Player', 'AI - 1 ply');
     click(52);
